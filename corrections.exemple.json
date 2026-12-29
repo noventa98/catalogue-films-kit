@@ -1,0 +1,7 @@
+{
+  "_aide": "Copiez ce fichier sous le nom corrections.json. Une ligne par film : la clé est celle de la première colonne de travail/a_verifier.csv (titre replié, barre verticale, année). La valeur est le numéro TMDb du bon film, ou tv:NUMERO pour une série, ou aucun (garder le film sans fiche TMDb), ou ignorer (ne pas le mettre dans le catalogue). Une ligne ici vaut validation : le film n'est plus signalé.",
+  "the thing|1982": 1091,
+  "breaking bad|2008": "tv:1396",
+  "film de famille 1998|1998": "aucun",
+  "making of|2001": "ignorer"
+}

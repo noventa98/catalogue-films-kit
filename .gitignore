@@ -1,0 +1,20 @@
+# Réglages et secrets propres à chaque utilisateur
+.env
+config.json
+corrections.json
+ma_liste.py
+.staticrypt.json
+# Fichiers de travail (page en clair, mémoire des recherches)
+travail/
+__pycache__/
+*.pyc
+# Listes de films
+*.xlsx
+*.xlsb
+*.xlsm
+*.xls
+*.csv
+# Le dossier site/ devient le dépôt GitHub de l'utilisateur : ce qui y est produit n'appartient pas au kit
+site/index.html
+site/manifest.json
+site/.git/

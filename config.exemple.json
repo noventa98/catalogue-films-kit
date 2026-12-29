@@ -1,0 +1,44 @@
+{
+  "titre_site": "Ma filmothèque",
+
+  "source": "liste",
+
+  "liste": {
+    "fichier": "Ma liste de films.xlsx",
+    "feuille": "",
+    "ligne_entetes": 1,
+    "colonnes": {
+      "titre": "Titre",
+      "titre_original": "",
+      "autres_titres": [],
+      "annee": "Année",
+      "realisateur": "Réalisateur",
+      "genre": "Genre",
+      "duree": "",
+      "resolution": "Résolution",
+      "emplacements": ["Disque"],
+      "version": "",
+      "date_ajout": "",
+      "taille_go": "",
+      "note": "",
+      "audio": "",
+      "sous_titres": "",
+      "tmdb": "",
+      "imdb": ""
+    }
+  },
+
+  "disques": {
+    "dossiers": [],
+    "noms": {},
+    "ignorer": ["perso", "personnel", "privé"],
+    "genres": []
+  },
+
+  "titre_affiche": "liste",
+  "genres": "tmdb",
+  "listes_a_voir": ["À voir"],
+  "nom_emplacements": "Disque",
+  "ordre_emplacements": [],
+  "langues_bandes_annonces": ["fr", "en"]
+}
