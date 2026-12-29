@@ -18,6 +18,7 @@ Champs d'un dictionnaire (seul « titre » est obligatoire, les autres peuvent m
     autres_titres    list[str]  autres titres connus (titre français, titre alternatif) : aident la recherche
     annee            int        année de sortie
     realisateur      str        « Brian De Palma », « De Palma » ou « B.DePalma » : sert à vérifier le bon film
+    pays             str        pays du film (« France », « Etats-Unis ») : départage deux films de même titre et de même année
     genre            str        le genre tel que classé dans la liste
     duree            int        durée en minutes
     resolution       str        « 4K », « HD » ou « SD »
@@ -42,6 +43,7 @@ Pour contrôler le résultat :   python lire_liste.py
 """
 
 import csv
+import io
 import json
 import os
 import random
@@ -132,7 +134,8 @@ def liste_valeurs(v, separateurs=r"[,;/]"):
 
 def lire_feuille(chemin, feuille=""):
     """Toutes les lignes d'une feuille, chacune sous forme de liste de valeurs.
-    Formats : .xlsx, .xlsm, .xlsb, .csv. La liste n'est jamais modifiée."""
+    Formats : .xlsx, .xlsm, .xlsb, .csv (ou .txt, séparé par des points-virgules, des tabulations ou des virgules).
+    La liste n'est jamais modifiée."""
     if not os.path.exists(chemin):
         raise SystemExit(f"Liste introuvable : {chemin}\nVérifiez « liste » > « fichier » dans config.json.")
     ext = os.path.splitext(chemin)[1].lower()
@@ -149,13 +152,29 @@ def lire_feuille(chemin, feuille=""):
         with open_workbook(chemin) as wb:
             with wb.get_sheet(feuille or wb.sheets[0]) as sh:
                 return [[c.v for c in r] for r in sh.rows()]
-    if ext == ".csv":
-        with open(chemin, "r", encoding="utf-8-sig", newline="") as f:
-            debut = f.read(4096)
-            f.seek(0)
-            sep = ";" if debut.count(";") > debut.count(",") else ","
-            return [list(r) for r in csv.reader(f, delimiter=sep)]
-    raise SystemExit(f"Format de liste non pris en charge : {ext}. Enregistrez la liste en .xlsx.")
+    if ext in (".csv", ".txt", ".tsv"):
+        contenu = lire_texte(chemin)
+        debut = contenu[:8192]
+        sep = max(";\t,", key=debut.count)      # le séparateur le plus fréquent au début du fichier
+        return [list(r) for r in csv.reader(io.StringIO(contenu, newline=""), delimiter=sep)]
+    raise SystemExit(f"Format de liste non pris en charge : {ext}. Enregistrez la liste en .xlsx ou en .csv.")
+
+
+def lire_texte(chemin):
+    """Le contenu d'un fichier texte, quel que soit son codage : UTF-8, UTF-16 (exports « Unicode » de Windows
+    et de logiciels de catalogue comme EMDB) ou, à défaut, le codage Windows d'Europe de l'Ouest."""
+    with open(chemin, "rb") as f:
+        brut = f.read()
+    if brut[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return brut.decode("utf-16")
+    if brut[:3] == b"\xef\xbb\xbf":
+        return brut.decode("utf-8-sig")
+    if brut[:400].count(b"\x00") > 40:          # UTF-16 sans marque de début
+        return brut.decode("utf-16-le", errors="replace")
+    try:
+        return brut.decode("utf-8")
+    except UnicodeDecodeError:
+        return brut.decode("cp1252", errors="replace")
 
 
 def indice_colonne(repere, entetes):
@@ -180,6 +199,9 @@ def indice_colonne(repere, entetes):
 # LECTURE — À ADAPTER SI LA LISTE N'EST PAS UN SIMPLE TABLEAU
 # ══════════════════════════════════════════════════════════════
 
+SAISON = re.compile(r"\s*[-–:(]\s*(?:saison|season)\s*\d+\s*\)?\s*$", re.IGNORECASE)
+
+
 def lire_films(config):
     """Retourne la liste des copies de films, au format décrit en tête de ce fichier."""
     reglages = config["liste"]
@@ -193,7 +215,7 @@ def lire_films(config):
     entetes = lignes[n_entetes - 1]
     cols = reglages.get("colonnes") or {}
     i = {nom: indice_colonne(cols.get(nom), entetes) for nom in (
-        "titre", "titre_original", "annee", "realisateur", "genre", "duree", "resolution", "version",
+        "titre", "titre_original", "annee", "realisateur", "pays", "genre", "duree", "resolution", "version",
         "date_ajout", "taille_go", "note", "audio", "sous_titres", "tmdb", "imdb")}
     i_autres = [indice_colonne(c, entetes) for c in (cols.get("autres_titres") or [])]
     i_empl = [indice_colonne(c, entetes) for c in (cols.get("emplacements") or [])]
@@ -213,12 +235,19 @@ def lire_films(config):
             for e in liste_valeurs(cellule(ligne, k), r"[,;]"):
                 if e not in emplacements:
                     emplacements.append(e)
+        autres = [t for t in (texte(cellule(ligne, k)) for k in i_autres) if t]
+        # « Planet Earth II - Saison 01 », « Chernobyl (Season 1) » : une série, à chercher sous son nom seul
+        saison = SAISON.search(titre)
+        if saison and titre[:saison.start()].strip():
+            autres.insert(0, titre[:saison.start()].strip())
         films.append({
             "titre": titre,
             "titre_original": texte(cellule(ligne, i["titre_original"])),
-            "autres_titres": [t for t in (texte(cellule(ligne, k)) for k in i_autres) if t],
+            "autres_titres": autres,
+            "serie": bool(saison),
             "annee": entier(cellule(ligne, i["annee"])),
             "realisateur": texte(cellule(ligne, i["realisateur"])),
+            "pays": texte(cellule(ligne, i["pays"])),
             "genre": texte(cellule(ligne, i["genre"])),
             "duree": entier(cellule(ligne, i["duree"])),
             "resolution": resolution(cellule(ligne, i["resolution"])),
@@ -259,7 +288,7 @@ def _controle():
     if not films:
         return
     print("Champs remplis :")
-    for champ in ("titre", "titre_original", "autres_titres", "annee", "realisateur", "genre", "duree", "resolution",
+    for champ in ("titre", "titre_original", "autres_titres", "annee", "realisateur", "pays", "genre", "duree", "resolution",
                   "emplacements", "version", "date_ajout", "taille_go", "audio", "sous_titres", "tmdb", "imdb"):
         n = sum(1 for f in films if f.get(champ))
         if n:

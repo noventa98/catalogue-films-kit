@@ -216,17 +216,60 @@ def variantes_titre(titre):
 
     nu = re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", titre)        # crochets et parenthèses
     nu = re.sub(r"\s#.*$", "", nu)                          # « # Bonus 01 »
+    if re.search(r"\w\(\w+\)", titre):                      # « Maestro(s) » : ces parenthèses-là font partie du titre
+        ajoute(entieres, re.sub(r"\[[^\]]*\]", " ", titre))
     ajoute(entieres, nu)
     sans_numero = re.sub(r"\s+\d{1,2}\s*$", "", re.sub(r"\s+", " ", nu).strip())   # numéro d'épisode en fin de titre
-    parties = [p for p in re.split(r"\s[:\-–]\s", sans_numero) if p.strip()]
+    parties = [p for p in re.split(r"\s[:\-–]\s|:\s", sans_numero) if p.strip()]
     sans_romain = re.sub(r"\s+(?:II|III|IV|V|VI|VII|VIII|IX)\b", "", sans_numero)     # « Mad Max IV : Fury Road »
     if len(parties) > 1:
         ajoute(entieres, sans_romain)      # le sous-titre désigne le film, le chiffre romain n'ajoute rien
         ajoute(morceaux, parties[-1])
         ajoute(morceaux, parties[0])
+    # « 1968 Grenoble (13 jours en France) » : le vrai titre est parfois entre parenthèses.
+    # Les mentions de partie ou d'édition (« Part 02 », « Vol. 5 », « Version longue », « 4K ») n'en sont pas.
+    for entre in re.findall(r"\(([^)]+)\)", titre):
+        if len(plier(entre).split()) >= 2 and len(plier(entre)) >= 8 and not MENTION.match(plier(entre)):
+            ajoute(morceaux, entre)
     ajoute(reduites, sans_numero)
     ajoute(reduites, sans_romain)
     return entieres, morceaux, reduites
+
+
+MENTION = re.compile(r"(part|partie|vol|volume|saison|season|episode|ed|edition|version|director|extended|remaster|restaur|"
+                     r"uncut|unrated|theatrical|final cut|bonus|vf|vo|vost|4k|uhd|hd|sd|dvd|blu|noir et blanc|couleur)\b")
+
+# Noms de pays tels qu'une liste les écrit → codes de TMDb. Sert à départager deux films de même titre et de même année.
+CODES_PAYS = {plier(nom): code for code, nom in PAYS.items()}
+CODES_PAYS.update({
+    "usa": "US", "united states": "US", "united states of america": "US", "etats unis d amerique": "US", "uk": "GB",
+    "united kingdom": "GB", "angleterre": "GB", "grande bretagne": "GB", "england": "GB", "allemagne de l ouest": "DE",
+    "rfa": "DE", "west germany": "DE", "germany": "DE", "rda": "XG", "east germany": "XG", "union sovietique": "SU",
+    "soviet union": "SU", "urss": "SU", "ussr": "SU", "russia": "RU", "coree": "KR", "south korea": "KR", "italy": "IT",
+    "japan": "JP", "spain": "ES", "sweden": "SE", "china": "CN", "india": "IN", "belgium": "BE", "netherlands": "NL",
+    "hollande": "NL", "denmark": "DK", "norway": "NO", "poland": "PL", "brazil": "BR", "mexico": "MX", "ireland": "IE",
+    "new zealand": "NZ", "switzerland": "CH", "austria": "AT", "greece": "GR", "turkey": "TR", "hungary": "HU",
+    "finland": "FI", "czech republic": "CZ", "republique tcheque": "CZ", "czechoslovakia": "XC", "yugoslavia": "YU",
+    "taiwan": "TW", "argentina": "AR", "australia": "AU", "iceland": "IS", "egypt": "EG", "israel": "IL",
+    "south africa": "ZA", "romania": "RO", "bulgaria": "BG", "croatia": "HR", "serbia": "RS", "vietnam": "VN",
+})
+MEMES_PAYS = [{"CS", "XC", "CZ"}, {"DD", "XG", "DE"}, {"SU", "RU"}]      # codes que TMDb emploie l'un pour l'autre
+
+
+def codes_pays(valeur):
+    """Les codes de pays d'une cellule de la liste : « Etats-Unis », « France, Italie », « GB »."""
+    if isinstance(valeur, (list, tuple)):
+        valeur = ", ".join(str(v) for v in valeur)
+    codes = set()
+    for nom in re.split(r"[,;/|]", str(valeur or "")):
+        nom = nom.strip()
+        code = nom.upper() if re.fullmatch(r"[A-Za-z]{2}", nom) else CODES_PAYS.get(plier(nom))
+        if code:
+            codes.add(code)
+            for groupe in MEMES_PAYS:
+                if code in groupe:
+                    codes |= groupe
+    return codes
 
 
 def recherche(titre, annee, cache, serie=False):
@@ -380,6 +423,7 @@ def details(ref, cache, forcer=False):
         "affiche": d.get("poster_path"),
         "fond": d.get("backdrop_path"),
         "pays": [p for p in pays if p],
+        "pays_production": [p.get("iso_3166_1") for p in d.get("production_countries") or [] if p.get("iso_3166_1")],
         "imdb": d.get("imdb_id") or (d.get("external_ids") or {}).get("imdb_id"),
         "realisateurs": equipe["realisateurs"],
         "scenario": equipe["scenario"],
@@ -452,14 +496,19 @@ def associer(film, corrections, cache, en_ligne=True):
     def trouve():
         return any(note(c) >= 0.75 for c in cands.values())
 
+    def exact():
+        return any(note_titre(plies_entiers, c) >= 0.9 and (ecart_annee(annee, c) or 0) <= 1 for c in cands.values())
+
     for serie in ([True] if est_serie else [False, True]):
         chercher(entiers, True, serie)
+        if serie and not est_serie and trouve():
+            break                                # un film approchant est déjà là : parmi les séries, seul le titre exact compte
         if not trouve() and annee:
             chercher(entiers, False, serie)      # année de la liste différente de celle de TMDb
         if not trouve():
             chercher(reduits + morceaux, True, serie)
-        if trouve():
-            break
+        if exact():
+            break                                # sinon on regarde aussi parmi les séries (« Chernobyl », « The Crown »)
     if not cands:
         return {"ref": None, "statut": "introuvable", "raison": "aucun résultat sur TMDb", "autres": []}
 
@@ -499,11 +548,39 @@ def associer(film, corrections, cache, en_ligne=True):
     # Pas de réalisateur dans la liste : seuls un titre entier presque identique et la bonne année suffisent
     e = ecart_annee(annee, premier)
     n = note_titre(plies_entiers, premier)
-    rival = len(classes) > 1 and note_titre(plies_entiers, classes[1]) >= 0.9 and ecart_annee(annee, classes[1]) == e
-    serie_inattendue = premier["id"].startswith("tv:") and not est_serie
-    if n >= 0.9 and e is not None and e <= 1 and not rival and not serie_inattendue:
-        return {"ref": premier["id"], "statut": "sûr", "raison": "titre et année", "autres": autres}
-    raison = ("c'est une série sur TMDb" if serie_inattendue else "plusieurs films de même titre" if rival
+    homonymes = [c for c in classes if note_titre(plies_entiers, c) >= 0.9 and ecart_annee(annee, c) == e]
+    rival = n >= 0.9 and len(homonymes) > 1
+    codes = codes_pays(film.get("pays"))
+    if n >= 0.9 and e is not None and e <= 1 and not rival:
+        if codes:
+            # Un film confidentiel d'un autre pays que celui de la liste : sans doute un homonyme (« Andor », film brésilien)
+            fiche = details(premier["id"], cache) if en_ligne or cache.get("fiche", premier["id"]) else None
+            if fiche and not fiche.get("inconnu") and fiche.get("pays") and (fiche.get("votes") or 0) < 50 \
+                    and not (codes & set((fiche.get("pays") or []) + (fiche.get("pays_production") or []))):
+                return {"ref": premier["id"], "statut": "à vérifier", "autres": autres,
+                        "raison": "bon titre et bonne année, mais film peu connu et d'un autre pays que celui de la liste"}
+        serie_inattendue = premier["id"].startswith("tv:") and not est_serie
+        return {"ref": premier["id"], "statut": "sûr", "autres": autres,
+                "raison": "titre et année (c'est une série sur TMDb)" if serie_inattendue else "titre et année"}
+    if rival and e is not None and e <= 1:
+        # Plusieurs films de même titre la même année : le pays de la liste, sinon la notoriété, les départage
+        lues = []
+        for c in homonymes[:4]:
+            fiche = details(c["id"], cache) if en_ligne or cache.get("fiche", c["id"]) else None
+            if fiche and not fiche.get("inconnu"):
+                lues.append((c, fiche))
+        du_pays = [c for c, fiche in lues if codes & set((fiche.get("pays") or []) + (fiche.get("pays_production") or []))]
+        if len(du_pays) == 1:
+            return {"ref": du_pays[0]["id"], "statut": "sûr", "raison": "titre, année et pays",
+                    "autres": [c["id"] for c in classes if c is not du_pays[0]][:3]}
+        lues.sort(key=lambda cf: -(cf[1].get("votes") or 0))
+        if len(lues) > 1 and not (codes and not du_pays):
+            (connu, fiche_connue), (_, suivante) = lues[0], lues[1]
+            if (fiche_connue.get("votes") or 0) >= 200 and (fiche_connue.get("votes") or 0) >= 20 * max(suivante.get("votes") or 0, 1) \
+                    and (not du_pays or connu in du_pays):
+                return {"ref": connu["id"], "statut": "sûr", "raison": "titre et année ; les homonymes sont très peu connus",
+                        "autres": [c["id"] for c in classes if c is not connu][:3]}
+    raison = ("plusieurs films de même titre" if rival
               else "pas d'année dans la liste" if e is None and n >= 0.9 else "titre ou année approximatif")
     return {"ref": premier["id"], "statut": "à vérifier", "raison": raison, "autres": autres}
 

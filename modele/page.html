@@ -614,11 +614,14 @@ function buildSB(){
     h+=`<div class="sw wl-mode"><span class="wl-mode-l">Afficher</span><button class="sb${!wlBoth?' on':''}" onclick="setWlBoth(false)" title="Films présents sur l'une ou l'autre liste">L'une ou l'autre · ${new Set([...Object.keys(a),...Object.keys(b)]).size}</button><button class="sb${wlBoth?' on':''}" onclick="setWlBoth(true)" title="Films présents sur les deux listes">Les deux · ${Object.keys(a).filter(k=>b[k]).length}</button></div>`;
   }
   h+=`</div><div class="sd"></div>`;
-  h+=`<div class="ss"><div class="st">Résolution</div>`;
-  ['4K','HD','SD'].filter(r=>rc2[r]).forEach(r=>{
-    h+=`<button class="fb${(filt.res||[]).includes(r)?' on':''}" onclick="togRes('${r}')" title="Cochez-en plusieurs pour les additionner, par exemple 4K et HD">${r}<span class="cn">${rc2[r]}</span></button>`;
-  });
-  h+=`</div><div class="sd"></div>`;
+  // A list without a resolution column: no empty section
+  if(['4K','HD','SD'].some(r=>rc2[r])){
+    h+=`<div class="ss"><div class="st">Résolution</div>`;
+    ['4K','HD','SD'].filter(r=>rc2[r]).forEach(r=>{
+      h+=`<button class="fb${(filt.res||[]).includes(r)?' on':''}" onclick="togRes('${r}')" title="Cochez-en plusieurs pour les additionner, par exemple 4K et HD">${r}<span class="cn">${rc2[r]}</span></button>`;
+    });
+    h+=`</div><div class="sd"></div>`;
+  }
   // Drives (or any other place a copy is kept): films with at least one copy there
   const dcnt={};catalog.forEach(g=>{const ds=new Set();(g.copies||[g]).forEach(c=>(c.drives||[]).forEach(d=>ds.add(d)));ds.forEach(d=>dcnt[d]=(dcnt[d]||0)+1);});
   const dO=Array.isArray(CFG.driveOrder)?CFG.driveOrder:[];
@@ -901,7 +904,7 @@ async function fetchRatings(g){
   const rats={};
   try{
     if(tmdbApi(g.tmdb)){const r=await fetch(tmdbApi(g.tmdb));if(r.ok){const d=await r.json();if(d.vote_average>0&&d.vote_count>10)rats.tmdb={val:d.vote_average.toFixed(1),count:d.vote_count};if(d.backdrop_path&&!imgCache[ck])imgCache[ck]=d.backdrop_path;}}
-    if(g.imdb){const r=await fetch(`https://www.omdbapi.com/?i=${g.imdb}&tomatoes=true&apikey=${OMDB_KEY}`);if(r.ok){const d=await r.json();
+    if(g.imdb&&OMDB_KEY){const r=await fetch(`https://www.omdbapi.com/?i=${g.imdb}&tomatoes=true&apikey=${OMDB_KEY}`);if(r.ok){const d=await r.json();
       if(d.imdbRating&&d.imdbRating!='N/A')rats.imdb={val:d.imdbRating,count:d.imdbVotes||''};
       const rt=(d.Ratings||[]).find(x=>x.Source==='Rotten Tomatoes');if(rt)rats.rt={val:rt.Value};
       if(d.Metascore&&d.Metascore!='N/A')rats.mc={val:d.Metascore};}}
@@ -1479,7 +1482,7 @@ function toggleSidebar(){const sb=document.getElementById('sb');const ov=documen
 function updateH(){
   const nf=n=>n.toLocaleString('fr-FR');
   const t=catalog.length,k4=catalog.filter(g=>collRes(g)==='4K').length,w=catalog.filter(g=>g.watched).length;
-  document.getElementById('hs').innerHTML=`<span><b>${nf(t)}</b> titres</span><span><b>${nf(k4)}</b> en 4K</span><span>✓ <b>${nf(w)}</b> vus</span><span>○ <b>${nf(t-w)}</b> non vus</span>`;
+  document.getElementById('hs').innerHTML=`<span><b>${nf(t)}</b> titres</span>${k4?`<span><b>${nf(k4)}</b> en 4K</span>`:''}<span>✓ <b>${nf(w)}</b> vus</span><span>○ <b>${nf(t-w)}</b> non vus</span>`;
 }
 
 // "3 janv. 2027"

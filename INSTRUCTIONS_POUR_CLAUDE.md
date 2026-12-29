@@ -50,6 +50,23 @@ Pose ces questions avant de commencer, et note les réponses :
 
 Annonce le déroulement : environ une à deux heures la première fois, dont une bonne part d'attente, et trois comptes gratuits à créer (TMDb, OMDb, GitHub).
 
+### Si un catalogue préparé a été remis avec le kit
+
+Quelqu'un a pu faire une partie du travail à l'avance, sur un autre PC, et remettre un fichier zip « Catalogue préparé ». Il contient les réglages (`config.json`), les corrections (`corrections.json`), parfois une lecture sur mesure (`ma_liste.py`), la liste telle qu'elle a été lue, et dans `travail/` la mémoire des recherches. Il ne contient ni clé ni mot de passe.
+
+Décompresse-le dans le dossier du kit, de façon que `config.json` se retrouve à côté de `construire.py` :
+
+```powershell
+Expand-Archive "C:\chemin\Catalogue préparé.zip" -DestinationPath .
+```
+
+Ce que cela change pour la suite :
+
+- **Étapes 1 et 2** : rien, les outils et les clés de la personne restent à installer.
+- **Étapes 3 et 4** : déjà faites. Relis `config.json` avec la personne au lieu de le remplir, et vérifie que le fichier de liste indiqué est bien sa liste la plus récente. Lance `python lire_liste.py` pour contrôler.
+- **Étapes 5 et 6** : la construction ne prend que quelques instants, parce que les recherches et les notes sont déjà en mémoire. Seuls les films ajoutés depuis sont recherchés. Les films douteux ont déjà été tranchés dans `corrections.json` : montre à la personne les choix qui lui restent à confirmer, s'il y en a une liste dans le fichier qui accompagne le kit.
+- **Étapes 7 et suivantes** : comme d'habitude.
+
 ## Étape 1 : les outils
 
 Il faut Python, Node.js, Git et GitHub CLI. FFmpeg est facultatif : il sert à lire dans les fichiers vidéo la résolution, la durée et les langues.
@@ -132,6 +149,13 @@ python -c "from lire_liste import lire_feuille; [print(i+1, l[:14]) for i, l in 
 `lire_feuille(chemin, feuille)` lit les fichiers .xlsx, .xlsm, .xlsb et .csv.
 
 **Liste simple** (une ligne d'en-têtes, une ligne par film) : indique dans `config.json` le fichier, la feuille, le numéro de la ligne d'en-têtes et, pour chaque champ, le nom de la colonne ou sa lettre.
+
+**Export d'un logiciel de catalogue** (EMDB, par exemple) : c'est une liste simple. Fais exporter la collection en CSV, avec le plus de colonnes possible, et indique les colonnes dans `config.json`. Le codage du fichier et son séparateur sont reconnus tout seuls.
+
+- Le numéro IMDb (`imdb`) ou TMDb (`tmdb`), s'il peut être exporté, rend la reconnaissance des films certaine.
+- À défaut, le réalisateur (`realisateur`) ou le pays (`pays`) départagent les films de même titre et de même année.
+- L'emplacement du fichier, la résolution, la durée et la date d'ajout alimentent les filtres et les tris.
+- Un titre qui se termine par « - Saison 1 » ou « (Season 2) » est cherché parmi les séries.
 
 **Liste plus compliquée** (plusieurs blocs, lignes de suppléments, films souhaités mêlés aux films possédés, réalisateur et acteurs dans la même cellule, plusieurs colonnes d'emplacements) : écris un fichier `ma_liste.py` qui définit `lire_films(config)`. Le format de sortie est décrit en tête de `lire_liste.py`, dont tu peux reprendre les outils (`lire_feuille`, `texte`, `entier`, `decimal`, `date_iso`, `resolution`). Dès que `ma_liste.py` existe, il est utilisé à la place de la lecture simple.
 
