@@ -134,7 +134,7 @@ aside::-webkit-scrollbar-thumb{background:var(--bdr2)}
 .lb-dots i{display:block;width:5px;height:5px;border-radius:50%;background:#40bcf4}
 .lb-dots i:first-child{background:#ff8000}
 .lb-dots i:nth-child(2){background:#00e054;margin:0 -1px}
-.corig{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:12px;color:var(--t3);line-height:1.3;margin-top:2px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.corig{font-family:'Cormorant Garamond',serif;font-style:italic;font-size:13px;color:var(--t2);line-height:1.3;margin-top:2px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .cver{display:inline-block;font-size:8.5px;font-family:'JetBrains Mono',monospace;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#ffd37a;background:rgba(255,211,122,.10);border:1px solid rgba(255,211,122,.28);border-radius:2px;padding:1px 4px;line-height:1}
 .cver-in{margin-left:6px;vertical-align:2px}
 .cm{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:12px;color:var(--t2)}
@@ -831,8 +831,11 @@ function collRes(g){let b=0;for(const c of (g.copies||[]))b=Math.max(b,resRank(c
 function imdbBdg(v){if(!v)return'';return`<span class="imdb-b" title="IMDb ${x(v)}">IMDb ${x(v)}</span>`;}
 function tmdbBdg(v){const n=parseFloat(v);if(isNaN(n)||!n)return'';return`<span class="imdb-b" title="TMDB ${n.toFixed(1)}">TMDB ${n.toFixed(1)}</span>`;}
 function rtBdg(v){if(!v)return'';const p=parseInt(String(v));if(isNaN(p))return'';const fresh=p>=60;return`<span class="rt-b ${fresh?'rt-f':'rt-r'}" title="Rotten Tomatoes ${v}">${fresh?'🍅':'🟢'} ${p}%</span>`;}
-// Second title line: the original title, or the French one, when it differs from the title shown
-function subTitle(g){return [g.original_title,g.title_fr].find(t=>t&&fold(t)!==fold(g.title))||'';}
+// Second title line: the French title when it differs from the title shown, otherwise the original title
+// A season mark at the end ("Planet Earth - Saison 1") and punctuation do not make two titles different
+const SEASON_RE=/\s*[-–:(]\s*(?:saison|season)\s*\d+\s*\)?\s*$/i;
+function sameTitle(a,b){const n=s=>{const f=fold(String(s||'').replace(SEASON_RE,''));return f.replace(/[^a-z0-9]+/g,' ').trim()||f;};return n(a)===n(b);}
+function subTitle(g){return [g.title_fr,g.original_title].find(t=>t&&!sameTitle(t,g.title))||'';}
 
 function gcardH(g){
   if(!g)return'';
@@ -1327,7 +1330,7 @@ async function openM(g,viaHistory=false){
     return`<div class="ver-row"><div class="ver-top"><span class="ver-stor">${x(c.version||c.title||g.title)}</span>${resBdg(c.resolution)}${daH}</div>${aT||sT?`<div class="ver-meta">${aT}${sT}</div>`:''}${flH}${c.note?`<div class="ver-note">📝 ${x(c.note)}</div>`:''}</div>`;
   }).join('')+'</div>';
   const st=subTitle(g);
-  const frT=g.title_fr&&fold(g.title_fr)!==fold(g.title)&&fold(g.title_fr)!==fold(st)?g.title_fr:'';
+  const origT=g.original_title&&!sameTitle(g.original_title,g.title)&&!sameTitle(g.original_title,st)?g.original_title:'';
   const firstDir=(g.director||'').split(',')[0].trim();
   document.getElementById('mc').innerHTML=`
     <div class="mhero">
@@ -1337,7 +1340,7 @@ async function openM(g,viaHistory=false){
         <div class="m-tnum">${copies.length>1?copies.length+' versions':''}</div>
         <div class="m-title">${x(g.title)}${g.version?`<span class="cver cver-in" style="font-size:10px;vertical-align:5px">${x(g.version)}</span>`:''}</div>
         ${st?`<div class="m-orig">${x(st)}</div>`:''}
-        ${frT?`<div style="font-size:12px;color:rgba(255,255,255,.4);margin-bottom:10px">Titre français : ${x(frT)}</div>`:''}
+        ${origT?`<div style="font-size:12px;color:rgba(255,255,255,.4);margin-bottom:10px">Titre original : ${x(origT)}</div>`:''}
         <div class="m-dir" onclick="setPerson('${esc4(firstDir)}')">↳ ${x(g.director||'')}</div>
         <div class="m-badges">${allBdg}</div>
         <div id="mstar-${g.t}" style="min-height:20px"></div>

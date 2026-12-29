@@ -787,7 +787,15 @@ def construire_catalogue(films, liens, fiches, cache, config, essai=False):
                 "note": f.get("note"),
             })
         realisateurs = ", ".join(fiche.get("realisateurs") or []) or (maitre.get("realisateur") or "")
-        titre = {"francais": fiche.get("titre_fr"), "original": fiche.get("titre_original")}.get(config["titre_affiche"]) or maitre["titre"]
+        # Sans traduction française, TMDb renvoie le titre original, parfois dans une autre écriture : ce n'est pas un titre français
+        titre_fr = fiche.get("titre_fr") or ""
+        titre_fr = titre_fr if en_lettres_latines(titre_fr) else ""
+        original_tmdb = fiche.get("titre_original") or ""
+        choisi = {"francais": titre_fr, "original": original_tmdb if en_lettres_latines(original_tmdb) else ""}.get(config["titre_affiche"])
+        titre = choisi or maitre["titre"]
+        saison = lire_liste.SAISON.search(maitre["titre"]) if choisi else None
+        if saison and not lire_liste.SAISON.search(titre):
+            titre = f"{titre} {saison.group(0).strip()}"      # « Planète Terre - Saison 1 » : la saison de la liste reste visible
         genres_tmdb = ", ".join(fiche.get("genres") or [])
         # « tmdb » : genres TMDb seulement (ceux de la liste restent visibles sur la fiche, sous « Classement »)
         genres = (maitre.get("genre") or genres_tmdb) if config["genres"] == "liste" else genres_tmdb
@@ -799,7 +807,6 @@ def construire_catalogue(films, liens, fiches, cache, config, essai=False):
                     autres.append(t)
         pays = [PAYS.get(p, p) for p in fiche.get("pays") or []]
         # Sous le titre, le titre original n'est montré que s'il s'écrit en lettres latines ; sinon il sert à la recherche
-        original_tmdb = fiche.get("titre_original") or ""
         original = maitre.get("titre_original") or (original_tmdb if en_lettres_latines(original_tmdb) else None)
         omdb = cache.get("omdb", fiche.get("imdb") or maitre.get("imdb") or "") or {}
         brouillons.append({
@@ -807,7 +814,7 @@ def construire_catalogue(films, liens, fiches, cache, config, essai=False):
             "title": titre,
             "original_title": original,
             "title_native": original_tmdb if original_tmdb and original_tmdb != original else None,
-            "title_fr": fiche.get("titre_fr") or None,
+            "title_fr": titre_fr or None,
             "title_en": fiche.get("titre_en") or None,
             "other_titles": autres,
             "version": maitre.get("version"),

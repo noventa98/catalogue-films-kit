@@ -123,7 +123,7 @@ Remplis `config.json` avec la personne :
 | `source` | `liste`, `disques` ou `liste+disques`. Voir l'étape 4. |
 | `liste` | Le fichier, la feuille, la ligne des en-têtes et les colonnes. Voir 4a. |
 | `disques` | Les dossiers à analyser, les noms à afficher, les dossiers à ne jamais ouvrir. Voir 4b. |
-| `titre_affiche` | `liste` : le titre tel qu'il est écrit dans la liste ou sur le disque. `francais` ou `original` : le titre de TMDb. |
+| `titre_affiche` | Le titre principal, celui du tri alphabétique. `liste` : le titre tel qu'il est écrit dans la liste ou sur le disque. `francais` ou `original` : le titre de TMDb. Dans tous les cas, la page montre sous le titre l'autre titre du film : le titre français, ou le titre original quand le titre principal est déjà le français. La recherche trouve les deux. Demande à la personne lequel elle veut en premier. |
 | `genres` | `tmdb` : genres de TMDb en français, plusieurs par film. `liste` : le genre de la liste. Dans les deux cas le genre de la liste reste visible sur la fiche. |
 | `listes_a_voir` | Un ou deux noms, par exemple `["À voir"]` ou `["À voir (Paul)", "À voir (Anne)"]`. |
 | `nom_emplacements` | Le mot affiché pour les emplacements : `Disque`, `Étagère`, `Boîte`… |
