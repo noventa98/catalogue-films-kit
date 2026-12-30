@@ -271,7 +271,7 @@ Changer de mot de passe plus tard est possible : nouveau mot dans `.env`, nouvel
    git status
    ```
 
-   L'adresse en `users.noreply.github.com` évite de publier l'adresse e-mail de la personne. `git status` ne doit lister que `index.html`, `manifest.json`, les quatre icônes, `README.md`, `.nojekyll` et `.gitignore`. Si autre chose apparaît, arrête-toi. Sinon :
+   L'adresse en `users.noreply.github.com` évite de publier l'adresse e-mail de la personne. `git status` ne doit lister que `index.html`, `manifest.json`, les quatre icônes, `README.md`, `.nojekyll` et `.gitignore`. Si autre chose apparaît, arrête-toi. Les avertissements « LF will be replaced by CRLF » sont sans conséquence. Sinon :
 
    ```powershell
    git commit -m "Catalogue de films"
@@ -280,7 +280,7 @@ Changer de mot de passe plus tard est possible : nouveau mot dans `.env`, nouvel
    cd ..
    ```
 
-5. **Contrôle.** Le site est en ligne une à trois minutes plus tard. Ouvre l'adresse avec la personne, qui tape le mot de passe et coche « Se souvenir de moi sur cet appareil ».
+5. **Contrôle.** Le site est en ligne une à trois minutes plus tard. Pour savoir où il en est : `gh api "repos/{owner}/{repo}/pages/builds/latest" --jq .status` depuis `site/`, qui répond `built` quand c'est prêt. Ouvre l'adresse avec la personne, qui tape elle-même le mot de passe et coche « Se souvenir de moi sur cet appareil ».
 
 À partir de là, `python construire.py --publier` construit, chiffre et envoie.
 
